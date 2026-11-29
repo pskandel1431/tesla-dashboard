@@ -1351,13 +1351,25 @@ function clCompass(){
     if(mj){const L=DIRS[a/45];t+=`<text x="${x}" y="13.5" class="${L.length===1?"card":""}${L==="N"?" n":""}">${L}</text>`}}
   const sv=$("#clComp svg");sv.innerHTML=t;sv.style.opacity=h==null?.35:1;
 }
-let HOME=null;const GEO2={at:0,pos:null,road:"",town:""},POI={pos:null,name:"",at:0},WZ={at:0,list:[],off:false};
+let HOME=null;const GEO2={at:0,pos:null,road:"",town:"",ref:""},POI={pos:null,name:"",at:0},WZ={at:0,list:[],off:false};
 async function clRevGeo(){
   if(!HERE||Date.now()-GEO2.at<15e3)return;if(GEO2.pos&&km(GEO2.pos,HERE)<.12&&GEO2.road)return;
   GEO2.at=Date.now();const pos={...HERE};
-  try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=${pos.lat}&lon=${pos.lon}`)).json(),a=j.address||{};
-    GEO2.pos=pos;GEO2.road=a.road||a.pedestrian||"";GEO2.town=a.city||a.town||a.village||a.hamlet||a.suburb||""}catch{}
+  try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&namedetails=1&lat=${pos.lat}&lon=${pos.lon}`)).json(),a=j.address||{};
+    GEO2.pos=pos;GEO2.road=a.road||a.pedestrian||"";GEO2.town=a.city||a.town||a.village||a.hamlet||a.suburb||"";
+    GEO2.ref=routeRef(j.category==="highway"||j.class==="highway"?j.namedetails?.ref:"")}catch{}
 }
+// OSM ref "MA 47;US 202" -> "Route 47 / US 202"; "I 91" -> "I-91"
+function routeRef(r){
+  if(!r)return"";
+  return [...new Set(String(r).split(/\s*;\s*/).map(x=>{x=x.trim();let m;
+    if(m=x.match(/^I[\s-]*(\d+\w*)$/i))return`I-${m[1]}`;
+    if(m=x.match(/^US[\s-]*(\d+\w*)$/i))return`US ${m[1]}`;
+    if(m=x.match(/^(?:[A-Z]{2}|SR|Route|Rte)[\s-]*(\d+\w*)$/i))return`Route ${m[1]}`;
+    return x}).filter(Boolean))].slice(0,2).join(" / ");
+}
+const ST_ABBR={Road:"Rd",Street:"St",Avenue:"Ave",Boulevard:"Blvd",Drive:"Dr",Highway:"Hwy",Turnpike:"Tpke",Parkway:"Pkwy",Lane:"Ln",Place:"Pl",Court:"Ct",Expressway:"Expy"};
+function abbrSt(n){return n.replace(/\b(Road|Street|Avenue|Boulevard|Drive|Highway|Turnpike|Parkway|Lane|Place|Court|Expressway)$/,w=>ST_ABBR[w])}
 // when stopped, name the business we're parked at: nearest named shop/amenity within ~70 m (OpenStreetMap via Overpass)
 const POI_SKIP=/^(parking|parking_space|parking_entrance|bench|waste_basket|recycling|bicycle_parking|charging_station|atm|vending_machine|post_box|telephone|toilets|shelter|drinking_water|fire_hydrant)$/;
 async function clPoi(){
@@ -1377,7 +1389,8 @@ function clRoadLine(){
   if(stillSince&&Date.now()-stillSince>15e3&&atHome()){el.innerHTML=`<svg class="hm" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>Parked at <b>Home</b>`;return}
   if(POI.name&&stillSince&&Date.now()-stillSince>15e3){el.innerHTML=`Parked at <b>${esc(POI.name)}</b>${GEO2.road?` · ${esc(GEO2.road)}`:""}`+elv;return}
   if(!where){el.textContent=moving&&h!=null?`Heading ${DIRW[Math.round(h/45)%8]}`:"";return}
-  const on=GEO2.road?`on <b>${esc(GEO2.road)}</b>`:`in <b>${esc(GEO2.town)}</b>`;
+  const rf=GEO2.ref,rd=GEO2.road,same=rf&&rd&&(routeRef(rd)===rf||/^(state\s+)?(route|rte|hwy|highway|interstate)\s*\d+\w*$/i.test(rd));
+  const on=rf?`on <b>${esc(rf)}</b>${rd&&!same?` · ${esc(abbrSt(rd))}`:""}`:rd?`on <b>${esc(rd)}</b>`:`in <b>${esc(GEO2.town)}</b>`;
   el.innerHTML=(moving&&h!=null?`Driving ${DIRW[Math.round(h/45)%8]} ${on}`:moving?`Driving ${on}`:`Stopped ${on}`)+elv;
 }
 
