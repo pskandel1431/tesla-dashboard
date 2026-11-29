@@ -1196,8 +1196,8 @@ async function loadWx(){
       hourly:j.hourly.time.map((t,i)=>({t:new Date(t),pp:j.hourly.precipitation_probability[i]||0,code:j.hourly.weather_code[i],temp:j.hourly.temperature_2m?.[i],mm:j.hourly.precipitation?.[i]||0,snow:j.hourly.snowfall?.[i]||0,surf:j.hourly.soil_temperature_0cm?.[i],dew:j.hourly.dew_point_2m?.[i]})),elev:j.elevation,
       q15:(j.minutely_15?.time||[]).map((t,i)=>({t:new Date(t),mm:j.minutely_15.precipitation?.[i]||0,snow:j.minutely_15.snowfall?.[i]||0})),
       days:d.time.map((t,i)=>({date:t,icon:wcode(d.weather_code[i]).icon,hi:Math.round(d.temperature_2m_max[i]),lo:Math.round(d.temperature_2m_min[i]),pp:d.precipitation_probability_max[i]||0}))};
-    loadSnowPast();
-  }catch{}
+    loadSnowPast();clearTimeout(loadWx.retry);
+  }catch{clearTimeout(loadWx.retry);loadWx.retry=setTimeout(loadWx,60e3)}
   wxSig="";
 }
 // snowfall over the past 24 hours (separate call so the forecast arrays still start today)
@@ -1513,18 +1513,20 @@ function renderCluster(n){
 }
   // everything else changes slowly
   const sig=[n.getMinutes(),!!WX,ALERTS.length,EVENTS.length,cds.length,(errors||[]).length,WZ.list.length].join();if(sig===CL.sig)return;CL.sig=sig;
+  {
+    var o=roadOutlook(n),cls=["ok","caution","hazard"][o.lvl],r=$("#gRoad");
+    const top=o.reasons.find(x=>x.lvl!=="info"),SH={snow:"Snow",ice:"Icy",rain:"Wet",wind:"Windy",fog:"Fog",heat:"Hot",bolt:"Storms",cone:"Work"};
+    r.className="gauge g-side g-road "+cls;r.querySelector(".ic").innerHTML=RIC[o.lvl&&top?top.ic:"ok"]||RIC.warn;
+    r.querySelector(".word").textContent=o.lvl&&top?(SH[top.ic]||o.word):"Good";clSet("#gRoad",[.34,.67,1][o.lvl]);
+    const why=o.reasons.filter(x=>x.ic!=="moon").slice(0,2);
+    $("#clWhy").innerHTML=(why.length?why:[{text:WX?"No rain, snow, ice or road work nearby":"Weather not loading, retrying"}]).map(x=>`<li>${esc(x.text)}</li>`).join("");
+  }
   if(WX){
     const g=$("#gTemp"),tc=WX.temp<=32?"#8fd3ff":WX.temp<70?"#bfe9ff":WX.temp<85?"#ffd27a":"#ff7a45";
     g.style.setProperty("--tc",tc);g.querySelector(".big").textContent=WX.temp+"°";g.querySelector(".sub").textContent=`Feels ${WX.feels}°`;clSet("#gTemp",WX.temp/100);
     const st=PLACE?sunTimes(n,PLACE.lat,PLACE.lon):null,dark=st&&(n<st.rise||n>=st.set);
     const ic=dark?({sun:"moon",pcloud:"pmoon"}[WX.icon]||WX.icon):WX.icon;
     $("#clCond").innerHTML=`${IC[ic]||""}<span>${esc(WX.cond)} · H ${WX.hi}° L ${WX.lo}°</span>`;
-    const o=roadOutlook(n),cls=["ok","caution","hazard"][o.lvl],r=$("#gRoad");
-    const top=o.reasons.find(x=>x.lvl!=="info"),SH={snow:"Snow",ice:"Icy",rain:"Wet",wind:"Windy",fog:"Fog",heat:"Hot",bolt:"Storms",cone:"Work"};
-    r.className="gauge g-side g-road "+cls;r.querySelector(".ic").innerHTML=RIC[o.lvl&&top?top.ic:"ok"]||RIC.warn;
-    r.querySelector(".word").textContent=o.lvl&&top?(SH[top.ic]||o.word):"Good";clSet("#gRoad",[.34,.67,1][o.lvl]);
-    const why=o.reasons.filter(x=>x.ic!=="moon").slice(0,2);
-    $("#clWhy").innerHTML=(why.length?why:[{text:"No rain, snow or ice expected"}]).map(x=>`<li>${esc(x.text)}</li>`).join("");
     // precip next 2 hours
     const q=WX.q15||[],i=q.findIndex(x=>x.mm>0||x.snow>0),rn=$("#clRain");rn.hidden=false;
     if(i>=0){const sn=q[i].snow>0,what=sn?"Snow":"Rain",mins=Math.max(0,Math.round((q[i].t-n)/6e4));rn.className="cl-pill wet";rn.innerHTML=`<svg viewBox="0 0 24 24">${RIC[sn?"snow":"rain"]}</svg>${mins<10?`${what} now`:`${what} in ${mins} min`}`}
@@ -1552,7 +1554,8 @@ function renderCluster(n){
   if(cur&&(!nx||nx.t-n>15*6e4))nx={t:cur.s,title:cur.title,ev:cur,until:cur.e};
   if(cd&&new Date(cd.d)-n<12*36e5&&(!nx||(!nx.until&&new Date(cd.d)<nx.t)))nx={t:new Date(cd.d),title:cd.n,ev:{title:cd.n,location:""}};
   {const ce=$("#clCalErr"),bad=(errors||[]).filter(x=>!/todoist/i.test(x));ce.hidden=!bad.length;if(bad.length)ce.innerHTML=`<svg viewBox="0 0 24 24">${RIC.warn}</svg>Calendar not loading: ${esc(bad[0])}`}
-  const ne=$("#clNext");ne.hidden=!nx;const ei=nx?EVENTS.indexOf(nx.ev):-1;if(ei>=0){ne.dataset.ev=ei;ne.classList.add("tap")}else{delete ne.dataset.ev;ne.classList.remove("tap")}
+  const ne=$("#clNext");ne.hidden=false;if(!nx){const later=timed().filter(e=>e.s>n).sort((a,b)=>a.s-b.s)[0];delete ne.dataset.ev;ne.classList.remove("tap","soon");
+    ne.innerHTML=`<span class="nt" style="opacity:.7">${later?`Next: ${esc(later.title)}`:"No events in the next 12 hours"}</span>${later?`<small>${later.s.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"})}</small>`:""}`;return}const ei=nx?EVENTS.indexOf(nx.ev):-1;if(ei>=0){ne.dataset.ev=ei;ne.classList.add("tap")}else{delete ne.dataset.ev;ne.classList.remove("tap")}
   if(nx){const m=Math.max(0,Math.ceil((nx.t-n)/6e4)),h=Math.floor(m/60);ne.classList.toggle("soon",m<=15||!!nx.until);
     const li=leaveInfo&&leaveInfo.ev===nx.ev?leaveInfo:null;
     ne.innerHTML=`${evIcon(nx.ev)}<span class="nt">${esc(nx.title)}</span><small>${nx.until?`until ${fmtT(nx.until)}`:fmtT(nx.t)}</small><span class="ncd num">${nx.until?"now":m<1?"now":h?`${h}h ${m%60}m`:`${m} min`}</span>${li?`<span class="drv${li.late?" late":""}">· ${li.mins} min drive${li.late?", leave now":""}</span>`:""}${ei>=0?'<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>':""}`}
@@ -1708,8 +1711,8 @@ function roadOutlook(n){
   if(ice.length)add("hazard",`Freezing rain possible ${span(ice)}`);
   const rain=H.filter(h=>likely(h)&&h.snow===0&&h.mm>=.01&&!(h.temp<=32));
   if(rain.length){const heavy=rain.some(h=>h.mm>=.15);add(heavy?"caution":"info",`${heavy?"Heavy rain":"Wet roads"} ${span(rain)}`)}
-  const temps=H.map(h=>h.temp).filter(t=>t!=null),tmin=temps.length?Math.min(...temps):WX.lo,tmax=temps.length?Math.max(...temps):WX.hi;
-  const wetSoon=WX.code>=51||H.some(h=>h.mm>0||h.snow>0);
+  const temps=H.map(h=>h.temp).filter(t=>t!=null),tmin=temps.length?Math.min(...temps):(WX?.lo??50),tmax=temps.length?Math.max(...temps):(WX?.hi??50);
+  const wetSoon=(WX?.code??0)>=51||H.some(h=>h.mm>0||h.snow>0);
   const fz=H.filter(h=>h.temp!=null&&h.temp<=32);
   const bi=blackIce(n);if(bi)add("caution",bi.text,"ice");
   if(fz.length&&wetSoon&&!ice.length&&!bi)add("caution",`Below freezing ${span(fz)}; icy patches likely`);
