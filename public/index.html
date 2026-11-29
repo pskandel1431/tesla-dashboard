@@ -748,10 +748,9 @@ html.drive .cluster{display:grid;position:fixed;inset:0;z-index:5;overflow:hidde
 .cl-road .elv{color:#7f93ab}
 .cl-road svg.hm{width:1.05em;height:1.05em;vertical-align:-.12em;margin-right:.4em;fill:none;stroke:#7fe3a0;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #7fe3a0)}
 #mAqi{--mc:var(--aq,#3fe0a0)} #mVis{--mc:#c9d6ff} #mVis.low{--mc:#ffb340}
-/* exit: small, quiet, tucked in the bottom-left corner (nearest the driver) so the moon has the top-right */
-.cluster>#clExit{position:absolute;left:calc(var(--u)*1.2);bottom:calc(var(--u)*1.2);z-index:3;display:grid;place-items:center;width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);min-width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid rgba(159,179,200,.22)!important;background:rgba(10,16,24,.5)!important;color:#7f93ab!important;opacity:.7;cursor:pointer}
-.cluster>#clExit:active{opacity:1;color:#bfe9ff!important}
-.cl-exit svg{width:46%;height:46%}
+/* exit: the tiny build number in the bottom-left corner doubles as a secret exit (big invisible tap area) so the moon has the top-right */
+.cluster>#clExit{position:absolute;left:0;bottom:0;z-index:3;display:flex;align-items:flex-end;gap:.35em;min-width:76px;min-height:56px;padding:0 0 calc(var(--u)*.9) calc(var(--u)*1.2);border:0!important;background:none!important;color:#5f7086!important;font:500 calc(var(--u)*.95)/1 var(--body)!important;letter-spacing:.06em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cluster>#clExit:active{color:#bfe9ff!important}
 /* moon phase + starfield */
 html.drive #moon,html.drive #sky .stars{display:none}
 .cluster>.cl-stars{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity 3s}
@@ -1051,7 +1050,7 @@ html.drive .cluster{grid-template-columns:minmax(0,1fr)}.cl-wx{min-width:0}
     <div class="cl-nav"><div class="cl-comp" id="clComp"><svg viewBox="-60 0 120 16"></svg></div><div class="cl-road" id="clRoad"></div></div>
     <div class="cl-moon" id="clMoon"><svg viewBox="-26 -26 52 52" aria-hidden="true"><defs><radialGradient id="clMoonG" cx="-.25" cy="-.3" r="1.1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#ece5d0"/><stop offset="1" stop-color="#c9c1aa"/></radialGradient></defs><circle r="19" class="dk"/><path id="clMoonLit" fill="url(#clMoonG)"/><circle r="19" class="rim"/></svg><span id="clMoonName"></span></div>
   </div>
-  <button class="cl-exit" id="clExit" type="button" aria-label="Exit drive mode" title="Exit drive mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <button class="cl-exit" id="clExit" type="button" aria-label="Exit drive mode">build <span id="build">__BUILD__</span></button>
   <div class="cl-main"><div class="cl-decor" aria-hidden="true"><i class="rail l"></i><i class="rail r"></i></div>
     <div class="side l">
       <div class="gauge g-side g-temp" id="gTemp"><svg viewBox="-110 -110 220 220"></svg><div class="ctr"><div class="lbl">Outside</div><div class="big num">--°</div><div class="sub"></div></div></div>
