@@ -758,7 +758,7 @@ html.drive #moon,html.drive #sky .stars{display:none}
 .cluster>div.cl-stars{position:absolute}
 .cl-stars canvas{position:absolute;inset:0;width:100%;height:100%}
 .cl-stars canvas+canvas{animation:twinkle 4s ease-in-out infinite alternate}
-.cl-moon{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.2);min-width:calc(var(--u)*12)}
+.cl-moon{display:flex;justify-content:flex-end;min-width:calc(var(--u)*12)}
 .cl-moon svg{width:calc(var(--u)*6.4);height:calc(var(--u)*6.4);overflow:visible;filter:drop-shadow(0 0 calc(var(--u)*1.2) rgba(240,235,210,.35))}
 .cl-moon .dk{fill:rgba(170,185,210,.12)}
 .cl-moon .rim{fill:none;stroke:rgba(220,230,255,.18);stroke-width:.6}
@@ -1048,7 +1048,7 @@ html.drive .cluster{grid-template-columns:minmax(0,1fr)}.cl-wx{min-width:0}
   <div class="cl-top">
     <div class="cl-time"><b class="num" id="clClock">--:--</b><span id="clDate"></span></div>
     <div class="cl-nav"><div class="cl-comp" id="clComp"><svg viewBox="-60 0 120 16"></svg></div><div class="cl-road" id="clRoad"></div></div>
-    <div class="cl-moon" id="clMoon"><svg viewBox="-26 -26 52 52" aria-hidden="true"><defs><radialGradient id="clMoonG" cx="-.25" cy="-.3" r="1.1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#ece5d0"/><stop offset="1" stop-color="#c9c1aa"/></radialGradient></defs><circle r="19" class="dk"/><path id="clMoonLit" fill="url(#clMoonG)"/><circle r="19" class="rim"/></svg><span id="clMoonName"></span></div>
+    <div class="cl-moon" id="clMoon"><svg viewBox="-26 -26 52 52" aria-hidden="true"><defs><radialGradient id="clMoonG" cx="-.25" cy="-.3" r="1.1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#ece5d0"/><stop offset="1" stop-color="#c9c1aa"/></radialGradient></defs><circle r="19" class="dk"/><path id="clMoonLit" fill="url(#clMoonG)"/><circle r="19" class="rim"/></svg></div>
   </div>
   <button class="cl-exit" id="clExit" type="button" aria-label="Exit drive mode">build <span id="build">__BUILD__</span></button>
   <div class="cl-main"><div class="cl-decor" aria-hidden="true"><i class="rail l"></i><i class="rail r"></i></div>
@@ -1904,7 +1904,7 @@ function drawMoon(n){
   const outer=wax?1:0,inner=wax?(p<.25?0:1):(p<.75?0:1);
   const d=`M0 ${-r}A${r} ${r} 0 0 ${outer} 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${inner} 0 ${-r}Z`;
   $("#moonLit").setAttribute("d",d);$("#clMoonLit").setAttribute("d",d);
-  const name=moonName(p);$("#clMoonName").textContent=name;
+  const name=moonName(p);
   $("#clMoon").title=`${name} · ${Math.round((1-Math.cos(2*Math.PI*p))*50)}% lit`;
 }
 function moonName(p){const a=p*29.530588853;
@@ -1914,13 +1914,16 @@ let clStarSz="";
 function drawClStars(){
   const box=$("#cluster .cl-stars"),W=box.clientWidth,H=box.clientHeight,dpr=devicePixelRatio||1;if(!W||W+"x"+H===clStarSz)return;clStarSz=W+"x"+H;
   const mb=$("#clMoon svg").getBoundingClientRect(),mx=mb.left+mb.width/2,my=mb.top+mb.height/2,mr=mb.width;
+  // keep the gauges and dials clear: no stars inside them (plus a margin)
+  const pad=20,keep=[...document.querySelectorAll("#cluster .gauge,#cluster .minis,#cluster .cl-alerts,#cluster .cl-bot")].map(e=>e.getBoundingClientRect()).filter(r=>r.width);
+  const near=(x,y)=>keep.some(r=>x>r.left-pad&&x<r.right+pad&&y>r.top-pad&&y<r.bottom+pad);
   box.querySelectorAll("canvas").forEach((c,k)=>{
     c.width=W*dpr;c.height=H*dpr;const g=c.getContext("2d");g.scale(dpr,dpr);g.fillStyle="#fff";
-    const n=k?Math.round(W*H/22000):Math.round(W*H/4000);
+    const n=k?Math.round(W*H/60000):Math.round(W*H/9000);
     for(let i=0;i<n;i++){const x=Math.random()*W,y=Math.random()*H;
-      const dc=Math.hypot((x-W/2)/W,(y-H*.5)/H);if(dc<.2&&Math.random()<.85)continue;if(Math.hypot(x-mx,y-my)<mr)continue;
-      g.globalAlpha=k?.85+Math.random()*.15:.35+Math.random()*.55;g.beginPath();
-      g.arc(x,y,k?1.2+Math.random()*.8:.5+Math.random()*.9,0,7);g.fill()}
+      if(near(x,y)||Math.hypot(x-mx,y-my)<mr)continue;
+      g.globalAlpha=k?.45+Math.random()*.2:.15+Math.random()*.3;g.beginPath();
+      g.arc(x,y,k?.9+Math.random()*.5:.4+Math.random()*.6,0,7);g.fill()}
   });
 }
 addEventListener("resize",()=>{clStarSz=""});
